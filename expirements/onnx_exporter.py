@@ -1,4 +1,12 @@
 from ultralytics import YOLO
 
-model = YOLO("/models/Yolo_aug_plate_detector.pt")
-model.export(format="onnx", opset=17, dynamic=True)
+def main():
+    model_path = input("Введи путь к модели: ")
+
+    model = YOLO(model_path)
+    model.export(format="onnx",
+                 opset=17,
+                 dynamic=True)
+
+if __name__ == "__main__":
+    main()
