@@ -118,3 +118,4 @@
 {"time": "2026-12-13T22:12:05", "image": "/Users/pasha/Projects/license_plate_detector/Data/test/ckn7cludx018d3068ezkbk89i.jpeg", "plate": "3757JED", "valid_format": true, "conf": 0.4156}
 {"time": "2026-12-13T22:12:05", "image": "/Users/pasha/Projects/license_plate_detector/Data/test/ckn7cvs8i00613h6619wlyc3u.jpeg", "plate": "2146EKA", "valid_format": true, "conf": 0.69}
 {"time": "2026-12-13T22:12:05", "image": "/Users/pasha/Projects/license_plate_detector/Data/test/ckn7dibfl00au3h66aqhhzp0m.jpeg", "plate": "8883", "valid_format": false, "conf": 0.6901}
+{"time": "2026-12-15T12:52:16", "image": "/Users/pasha/Projects/license_plate_detector/Data/test/ckicup6z1000g246a7fphj2ry.jpeg", "plate": "6046JAA", "valid_format": true, "conf": 0.9152}

@@ -1,9 +1,8 @@
-import re
 from pathlib import Path
 
 import numpy as np
 from ultralytics import YOLO
-from src.config import PLATE_RE
+from src.config import PLATE_RE, CONF_THR
 
 class PlateReader:
     """
@@ -15,7 +14,7 @@ class PlateReader:
     """
 
     def __init__(self, weights: str | Path, imgsz: int = 640,
-                 conf_thr: float = 0.2, iou: float = 0.5) -> None:
+                 conf_thr: float = CONF_THR, iou: float = 0.5) -> None:
         """
         :param weights: str | Path – путь к весам (.pt или .onnx)
         :param imgsz: int – размер входа модели (для .onnx тот же, что при экспорте)

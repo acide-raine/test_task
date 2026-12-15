@@ -147,30 +147,38 @@ def make_yolo_split(df_boxes: pd.DataFrame, file_list: list[str], split_name: st
             lines.append(f"{CLASS_TO_ID[r['class']]} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
         (lbl_dir / f"{f}.txt").write_text("\n".join(lines))
 
-boxes = load_boxes(TRAIN_DATA)
-plates = plate_text(boxes)
+def main() -> None:
+    boxes = load_boxes(TRAIN_DATA)
+    plates = plate_text(boxes)
 
-train_files, val_files = split_files(plates, boxes)
-assert not set(plates[train_files]) & set(plates[val_files]), "Номера пересекаются между train и val"
+    train_files, val_files = split_files(plates, boxes)
 
-if YOLO_DATA.exists():
-    shutil.rmtree(YOLO_DATA)
+    assert not set(plates[train_files]) & set(plates[val_files]), "Номера пересекаются между train и val"
 
-make_yolo_split(boxes, train_files, "train")
-make_yolo_split(boxes, val_files, "val")
+    if YOLO_DATA.exists():
+        shutil.rmtree(YOLO_DATA)
 
-split_df = pd.DataFrame({
-    "file": train_files + val_files,
-    "split": ["train"] * len(train_files) + ["val"] * len(val_files),
-})
+    make_yolo_split(boxes, train_files, "train")
+    make_yolo_split(boxes, val_files, "val")
 
-split_df["plate"] = split_df.file.map(plates)
-split_df.to_csv(YOLO_DATA / "split.csv", index=False)
+    split_df = pd.DataFrame({
+        "file": train_files + val_files,
+        "split": ["train"] * len(train_files) + ["val"] * len(val_files),
+    })
 
-data_yaml = {"train": "train/images",
-             "val": "val/images",
-             "nc": len(CLASSES),
-             "names": CLASSES}
+    split_df["plate"] = split_df.file.map(plates)
+    split_df.to_csv(YOLO_DATA / "split.csv", index=False)
 
-with open(YOLO_DATA / "data.yaml", "w") as f:
-    yaml.dump(data_yaml, f, sort_keys=False)
+    data_yaml = {
+        "train": "train/images",
+        "val": "val/images",
+        "nc": len(CLASSES),
+        "names": CLASSES
+    }
+
+    with open(YOLO_DATA / "data.yaml", "w") as f:
+        yaml.dump(data_yaml, f, sort_keys=False)
+
+
+if __name__ == "__main__":
+    main()

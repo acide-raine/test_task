@@ -9,25 +9,37 @@ import pandas as pd
 from src.infer import PLATE_RE, decode_plate
 from src.config import CLASSES
 
-def load_test_gt(test_dir: Path) -> pd.Series:
-    '''
-
+def load_test_gt(val_dir: Path) -> pd.Series:
+    """
     Эталонные номера из YOLO-разметки.
-    Читает txt-файлы, сортирует боксы по x центра и склеивает классы в строку.
-    Порядок id классов должен совпадать со списком CLASSES.
 
-    :param test_dir: Path – папка с txt-файлами разметки (например, Data/test)
+    Читает txt-файлы из labels/, сортирует боксы
+    по x центра и склеивает классы в строку.
 
-    :return: pd.Series, индекс – имя файла без расширения, значение – строка номера
-    '''
+    :param val_dir: Path – директория с images/ и labels/
+
+    :return: pd.Series, индекс – имя файла без расширения,
+             значение – строка номера
+    """
+
+    labels_dir = val_dir / "labels" if (val_dir / "labels").exists() else val_dir
     plates = {}
-    for txt_file in sorted(test_dir.glob("*.txt")):
+
+    for txt_file in sorted(labels_dir.glob("*.txt")):
         boxes = []
+
         for line in txt_file.read_text().strip().splitlines():
             parts = line.split()
-            boxes.append((float(parts[1]), CLASSES[int(parts[0])]))
+            boxes.append((
+                float(parts[1]),
+                CLASSES[int(parts[0])]
+            ))
+
         boxes.sort(key=lambda b: b[0])
-        plates[txt_file.stem] = "".join(name for _, name in boxes)
+        plates[txt_file.stem] = "".join(
+            name for _, name in boxes
+        )
+
     return pd.Series(plates)
 
 
@@ -147,56 +159,105 @@ def substitution_pairs(errors: pd.DataFrame) -> pd.Series:
     return pd.Series(pairs, dtype=int).sort_values(ascending=False)
 
 
-def show_errors(errors: pd.DataFrame, preds: dict[str, pd.DataFrame], data_dir: Path,
-                names: dict[int, str], conf_thr: float,
-                n: int = 12, ncols: int = 3) -> None:
-    '''
-
+def show_errors(
+    errors: pd.DataFrame,
+    preds: dict[str, pd.DataFrame],
+    val_dir: Path,
+    names: dict[int, str],
+    conf_thr: float,
+    n: int = 12,
+    ncols: int = 3
+) -> None:
+    """
     Отрисовка ошибочных номеров.
-    Для каждой ошибки показывает картинку, на которой зеленым нарисована разметка (эталон),
-    а красным предсказания модели. Так видно, ошиблась модель или разметка неполная
-    (например, на картинке виден весь номер, а размечено 1-2 символа).
+
+    Зеленым отображается GT-разметка, красным — предсказания модели.
 
     :param errors: pd.DataFrame – результат error_table
-           preds: словарь {имя файла: предсказания} из predict_boxes
-           data_dir: Path – папка с картинками и YOLO-разметкой (txt) вместе
-           names: dict[int, str] – словарь {id класса: имя}, обычно model.names
-           conf_thr: float – порог уверенности для предсказаний
-           n: int – сколько ошибок показать
-           ncols: int – число колонок в сетке
+    :param preds: dict – предсказания из predict_boxes
+    :param val_dir: Path – директория с images/ и labels/
+    :param names: dict[int, str] – словарь id класса и имени
+    :param conf_thr: float – порог уверенности
+    :param n: int – количество ошибок для отображения
+    :param ncols: int – количество колонок
 
-    :return: None, график выводится через plt.show()
-    '''
+    :return: None
+    """
+
+    img_dir = val_dir / "images"
+    labels_dir = val_dir / "labels"
+
     rows = errors.head(n)
     nrows = (len(rows) + ncols - 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols, figsize=(6 * ncols, 3.5 * nrows))
+
+    fig, axes = plt.subplots(
+        nrows, ncols,
+        figsize=(6 * ncols, 3.5 * nrows)
+    )
+
     axes = np.atleast_1d(axes).ravel()
+
     for ax in axes:
         ax.axis("off")
 
     for ax, (_, r) in zip(axes, rows.iterrows()):
-        img_path = next(p for p in data_dir.glob(f"{r.file}.*")
-                        if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
-        img = cv2.cvtColor(cv2.imread(str(img_path)), cv2.COLOR_BGR2RGB)
+
+        img_path = next(
+            p for p in img_dir.glob(f"{r.file}.*")
+            if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+        )
+
+        img = cv2.cvtColor(
+            cv2.imread(str(img_path)),
+            cv2.COLOR_BGR2RGB
+        )
+
         h, w = img.shape[:2]
 
-        for line in (data_dir / f"{r.file}.txt").read_text().splitlines():
+        label_path = labels_dir / f"{r.file}.txt"
+
+        for line in label_path.read_text().splitlines():
             if not line.strip():
                 continue
+
             cls, cx, cy, bw, bh = line.split()
-            x1, y1 = int((float(cx) - float(bw) / 2) * w), int((float(cy) - float(bh) / 2) * h)
-            x2, y2 = int((float(cx) + float(bw) / 2) * w), int((float(cy) + float(bh) / 2) * h)
+
+            x1 = int((float(cx) - float(bw) / 2) * w)
+            y1 = int((float(cy) - float(bh) / 2) * h)
+            x2 = int((float(cx) + float(bw) / 2) * w)
+            y2 = int((float(cy) + float(bh) / 2) * h)
+
             cv2.rectangle(img, (x1, y1), (x2, y2), (0, 200, 0), 1)
-            cv2.putText(img, names[int(cls)], (x1, min(h - 3, y2 + 12)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 200, 0), 1)
+
+            cv2.putText(
+                img, names[int(cls)],
+                (x1, min(h - 3, y2 + 12)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.35, (0, 200, 0), 1
+            )
 
         pred = preds[r.file]
+
         for _, b in pred[pred.conf >= conf_thr].iterrows():
-            cv2.rectangle(img, (int(b.x1), int(b.y1)), (int(b.x2), int(b.y2)), (255, 0, 0), 1)
-            cv2.putText(img, b["name"], (int(b.x1), max(10, int(b.y1) - 3)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 0, 0), 1)
+            cv2.rectangle(
+                img,
+                (int(b.x1), int(b.y1)),
+                (int(b.x2), int(b.y2)),
+                (255, 0, 0), 1
+            )
+
+            cv2.putText(
+                img, b["name"],
+                (int(b.x1), max(10, int(b.y1) - 3)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.35, (255, 0, 0), 1
+            )
 
         ax.imshow(img)
-        ax.set_title(f"true: {r.true} | pred: {r.pred} | {r.error_type}", fontsize=10)
+        ax.set_title(
+            f"true: {r.true} | pred: {r.pred} | {r.error_type}",
+            fontsize=10
+        )
+
     plt.tight_layout()
     plt.show()

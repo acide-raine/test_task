@@ -10,6 +10,9 @@ DATA_DIR = ROOT / "Data"
 TRAIN_DATA = DATA_DIR / "train"
 TEST_DATA = DATA_DIR / "test"
 
+
+SAVE_GRAPHS_PATH = ROOT / "docs/img"
+
 IMG_EXT = {".jpg", ".jpeg", ".png"}
 
 CLASSES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
@@ -24,10 +27,12 @@ TRAIN_DATA_YAML = YOLO_DATA / "data.yaml"
 AUG_DATA = DATA_DIR / "yolo_format_aug"
 TRAIN_DATA_AUG_YAML = AUG_DATA / "data.yaml"
 
-YOLO_MODEL = YOLO(ROOT / "models/Yolo_plate_detector.pt")
+VAL_DATA = YOLO_DATA / "val"
 
-YOLO_AUG_MODEL = YOLO(ROOT / "models/Yolo_aug_plate_detector.onnx")
+MODELS_DIR = ROOT / "models"
 
-FINAL_MODEL = ROOT / "models/Yolo_aug_plate_detector.onnx"
+YOLO_MODEL = MODELS_DIR / "Yolo_plate_detector.pt"
+YOLO_AUG_MODEL = MODELS_DIR / "Yolo_aug_plate_detector.pt"
+FINAL_MODEL = MODELS_DIR / "Yolo_plate_detector.pt"
 
 CONF_THR = 0.2

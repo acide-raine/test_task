@@ -6,28 +6,27 @@ from src.config import PLATE_RE
 
 def predict_boxes(
     model: YOLO,
-    test_dir: Path,
+    val_dir: Path,
     imgsz: int = 640,
     iou: float = 0.5,
     min_conf: float = 0.05
 ) -> dict[str, pd.DataFrame]:
     """
-    Предсказания модели для тестового датасета.
+    Предсказания PyTorch YOLO (.pt) для validation-выборки.
 
-    Запускает модель один раз с низким порогом уверенности,
-    чтобы потом подбирать порог без повторного инференса.
-    NMS class-agnostic: на одном месте остается один символ.
-
-    :param model: YOLO – модель (.pt или .onnx)
-    :param test_dir: Path – папка с изображениями и разметкой
+    :param model: YOLO – обученная модель .pt
+    :param val_dir: Path – директория с images/ и labels/
     :param imgsz: int – размер входа
     :param iou: float – порог IoU для NMS
     :param min_conf: float – минимальный confidence
 
-    :return: словарь {имя файла без расширения: pd.DataFrame}
+    :return: dict[str, pd.DataFrame] – предсказания по изображениям
     """
+
+    img_dir = val_dir / "images" if (val_dir / "images").exists() else val_dir
+
     img_paths = sorted(
-        p for p in test_dir.iterdir()
+        p for p in img_dir.iterdir()
         if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
     )
 
@@ -43,7 +42,9 @@ def predict_boxes(
     out = {}
 
     for path, r in zip(img_paths, results):
-        xyxy = r.boxes.xyxy.cpu().numpy()
+        boxes = r.boxes
+        xyxy = boxes.xyxy.cpu().numpy()
+        classes = boxes.cls.cpu().numpy().astype(int)
 
         out[path.stem] = pd.DataFrame({
             "cx": (xyxy[:, 0] + xyxy[:, 2]) / 2,
@@ -51,8 +52,8 @@ def predict_boxes(
             "y1": xyxy[:, 1],
             "x2": xyxy[:, 2],
             "y2": xyxy[:, 3],
-            "name": [model.names[int(c)] for c in r.boxes.cls.cpu().numpy()],
-            "conf": r.boxes.conf.cpu().numpy(),
+            "name": [model.names[c] for c in classes],
+            "conf": boxes.conf.cpu().numpy()
         })
 
     return out

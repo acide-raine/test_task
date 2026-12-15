@@ -52,7 +52,7 @@ def main() -> None:
         print(GREEN + line + RESET)
 
     print()
-    print("Helo, АГРОЭКО!".center(width))
+    print("Hello, АГРОЭКО!".center(width))
 
 
 if __name__ == "__main__":
