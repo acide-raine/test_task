@@ -11,7 +11,7 @@
 pip install -r requirements.txt
 
 # 2. Распознавание одной картинки (путь от текущей директории)
-python main.py --input Data/test/ckicup6z1000g246a7fphj2ry.jpeg
+python main.py --input Example/path/example.jpeg
 
 # 3. Распознавание папки с картинками
 python main.py --input Data/test
@@ -41,7 +41,6 @@ python main.py --input Data/test
 ### Выбор основной модели
 
 В качестве основной модели выбрана **YOLO_MODEL**. Несмотря на более высокие средние метрики Precision, Recall и F1 у аугментированной модели, YOLO_MODEL демонстрирует более высокую точность распознавания автомобильных номеров целиком (Plate accuracy): 0.721 против 0.667 на всей выборке и 0.908 против 0.839 на чистой выборке.
-
 Для итоговой задачи корректное распознавание номера целиком является более значимым критерием, поэтому преимущество YOLO_MODEL по Plate accuracy стало определяющим при выборе основной модели.
 ---
 
@@ -52,30 +51,30 @@ python main.py --input Data/test
 | Precision |       0.9180 |
 | Recall |       0.9407 |
 | **F1** |   **0.9201** |
-| Plate accuracy |      **0.8** |
-| CER |     **0.90** |
+| Plate accuracy |          0.8 |
+| CER |         0.90 |
 
 *Финальная модель: YOLO_MODEL. На тесте 77% номеров есть в train (утечка), поэтому чистота метрик под вопросом*
 
-Значения взяты из [eval_on_test.py](eval_on_test.py)
+Значения взяты из [eval_on_test.py](eval_on_test.py) и [plate_acc_on_test.py](plate_acc_on_test.py)
 
 ---
 
 ## Каталог функций (src/)
 
-| Модуль | Основные функции |
-|---|---|
-| `config.py` | Константы: пути, классы (27), regex номера, пороги |
-| `infer.py` | `predict_boxes()` — батч-предикт YOLO; `decode_plate()` — боксы → строка; `predict_plate()` — одна картинка |
-| `plate_reader.py` | `PlateReader` — класс-обёртка для продакшена (ONNX) |
+| Модуль | Основные функции                                                                                                                                 |
+|---|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `config.py` | Константы: пути, классы (27), regex номера, пороги                                                                                               |
+| `infer.py` | `predict_boxes()` — батч-предикт YOLO; `decode_plate()` — боксы → строка; `predict_plate()` — одна картинка                                      |
+| `plate_reader.py` | `PlateReader` — класс детектора|                                                                                                                  |
 | `evaluation.py` | `evaluate()` — Plate Acc / CER / F1; `sweep_threshold()` — подбор порога; `error_table()` — типы ошибок; `substitution_pairs()` — частые подмены |
-| `YOLO_data_prep.py` | `load_boxes()`, `split_files()` — GroupKFold split без утечки номеров; `make_yolo_split()` — конвертация в YOLO |
-| `logger.py` | `log_prediction()` — JSONL-логирование |
-| `main.py` | CLI: папка/файл → распознанные номера + логи |
+| `YOLO_data_prep.py` | `load_boxes()`, `split_files()` — GroupKFold split без утечки номеров; `make_yolo_split()` — конвертация в YOLO                                  |
+| `logger.py` | `log_prediction()` — JSONL-логирование                                                                                                           |
+| `main.py` | CLI: папка/файл → распознанные номера + логи                                                                                                     |
 
 ---
 
-## Работа с данными
+## ПОдготовка данных к обучению
 
 ```bash
 # Подготовка YOLO-формата (train/val split через GroupKFold)
@@ -92,8 +91,6 @@ python -m src.YOLO_data_prep
 |---|---|
 | **Test leakage 77%** | 23/30 номеров test есть в train — test метрики завышены |
 | **Дисбаланс классов 7.4x** | Редкие: `E` (0.96%), `U` (0.96%) — стратификация по редчайшему классу в `YOLO_data_prep.py` |
-| **Символы высокие/узкие** | h/w ~7, w_rel=9%, h_rel=64% — нужны кастомные anchors |
-| **Размеры 52–2506px** | Multi-scale training рекомендуется |
 | **Train дубликаты** | 115 номеров >1 раз (до 40×) — GroupKFold решает для train/val |
 
 **Графики EDA** (в `docs/img/`):
@@ -139,4 +136,3 @@ main.py         финальный пайплайн: картинка → стр
 
 - Test = 30 картинок, 77% номеров в train — честная оценка только на `not_in_train` (10 уникальных)
 - Разметка неполная в train и test (короткие номера, битые bbox, в test не все символы размечены)
-- Эксперимент смешанный: между моделями менялись `fliplr`, аугментации и seed одновременно
