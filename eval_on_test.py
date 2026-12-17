@@ -80,7 +80,7 @@ def main() -> None:
         IMG_SZ,
         CONF_THR)
 
-    print("\n=== Test evaluation ===")
+    print("Test evaluation")
     print(results.to_string(index=False))
     print(f"Plate Accuracy: {results['plate_accuracy'].mean():.4f}")
     print(f"Mean F1:        {results['f1'].mean():.4f}")
