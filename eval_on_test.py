@@ -1,75 +1,90 @@
-import tempfile
 from pathlib import Path
 
 import pandas as pd
-import yaml
 from ultralytics import YOLO
 
-from src.config import TEST_DATA, TRAIN_DATA_YAML, FINAL_MODEL
+from src.config import TEST_DATA, FINAL_MODEL, CONF_THR, IMG_SZ
+from src.infer import decode_plate, predict_boxes
+from src.evaluation import levenshtein, load_test_gt
 
-from experiments.metrics import per_class_metrics
 
+def test_evaluate_model(
+    final_model_path: Path,
+    images_dir: Path,
+    imgsz: int,
+    conf_thr: float
+) -> pd.DataFrame:
+    '''
+    Оценка модели на тестовой выборке.
+    Проходит по всем тестовым изображениям, получает истинный номер из разметки
+    и предсказанный номер от YOLO. Рассчитывает F1-score на уровне символов
+    и Plate Accuracy — долю полностью совпавших номеров.
 
-def make_eval_yaml(images_dir: Path, base_yaml: Path, out_path: Path) -> Path:
+    :param final_model_path: Path – путь к обученной модели
+    - images_dir: Path – директория с тестовыми изображениями*
+    - imgsz: int – размер изображения для инференса*
+    - conf_thr: float – порог уверенности символов*
+
+    :return: pd.DataFrame – таблица с истинными и предсказанными номерами,
+
+    * F1-score и Plate Accuracy для каждого изображения*
+
     '''
 
-    Конфиг датасета для проверки на папке.
-    Берет обучающий yaml (имена и число классов), убирает ключ path и направляет
-    train, val и test на одну папку с картинками. Txt-разметка должна лежать
-    рядом с картинками или в соседней папке labels.
+    model = YOLO(final_model_path)
 
-    :param images_dir: Path – папка с картинками (и txt-разметкой)
-           base_yaml: Path – data.yaml обучающего датасета
-           out_path: Path – куда записать новый yaml
+    preds = predict_boxes(
+        model=model,
+        val_dir=images_dir,
+        imgsz=imgsz
+    )
 
-    :return: Path – путь к созданному yaml
-    '''
-    cfg = yaml.safe_load(base_yaml.read_text())
-    cfg.pop("path", None)
-    cfg.update({
-        "train": str(images_dir),
-        "val": str(images_dir),
-        "test": str(images_dir),
-    })
-    out_path.write_text(yaml.dump(cfg, sort_keys=False))
-    return out_path
+    gt = load_test_gt(images_dir)
 
+    rows = []
 
-def evaluate_model(final_model_path: Path, images_dir: Path, base_yaml: Path, imgsz: int = 640) -> pd.DataFrame:
-    """
-    Оценка финальной модели на тестовой выборке
+    for filename, true_plate in gt.items():
 
-    :param model: YOLO – обученная модель
-    :param images_dir: Path – папка с изображениями
-    :param base_yaml: Path – data.yaml обучающего датасета
-    :param imgsz: int – размер входного изображения
-
-    :return: pd.DataFrame с метриками по классам
-    """
-
-    with tempfile.TemporaryDirectory() as tmp:
-        data_yaml = make_eval_yaml(
-            images_dir,
-            base_yaml,
-            Path(tmp) / "eval.yaml"
-        )
-        model = YOLO(final_model_path)
-
-        res = model.val(
-            data=str(data_yaml),
-            split="test",
-            imgsz=imgsz,
-            plots=False,
-            verbose=False
+        pred_plate, _ = decode_plate(
+            preds[filename],
+            conf_thr
         )
 
-        return per_class_metrics(res, model.names)
+        distance = levenshtein(true_plate, pred_plate)
+
+        # Символьный F1
+        tp = (len(true_plate) + len(pred_plate) - distance) / 2
+
+        precision = tp / len(pred_plate) if pred_plate else 0
+        recall = tp / len(true_plate) if true_plate else 0
+
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if precision + recall else 0
+        )
+
+        rows.append({
+            "true_plate": true_plate,
+            "pred_plate": pred_plate,
+            "f1": f1,
+            "plate_accuracy": int(true_plate == pred_plate)
+        })
+
+    return pd.DataFrame(rows)
 
 def main() -> None:
 
-    results = evaluate_model(FINAL_MODEL, TEST_DATA, TRAIN_DATA_YAML)
+    results = test_evaluate_model(
+        FINAL_MODEL,
+        TEST_DATA,
+        IMG_SZ,
+        CONF_THR)
 
-    print(results.to_string())
+    print("\n=== Test evaluation ===")
+    print(results.to_string(index=False))
+    print(f"Plate Accuracy: {results['plate_accuracy'].mean():.4f}")
+    print(f"Mean F1:        {results['f1'].mean():.4f}")
+
 
 
 if __name__ == "__main__":

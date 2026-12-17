@@ -1,15 +1,12 @@
 from pathlib import Path
 import re
 
-from ultralytics import YOLO
-
 ROOT = Path(__file__).parent.parent
 
 DATA_DIR = ROOT / "Data"
 
 TRAIN_DATA = DATA_DIR / "train"
 TEST_DATA = DATA_DIR / "test"
-
 
 SAVE_GRAPHS_PATH = ROOT / "docs/img"
 
@@ -36,3 +33,4 @@ YOLO_AUG_MODEL = MODELS_DIR / "Yolo_aug_plate_detector.pt"
 FINAL_MODEL = MODELS_DIR / "Yolo_plate_detector.pt"
 
 CONF_THR = 0.2
+IMG_SZ = 640
